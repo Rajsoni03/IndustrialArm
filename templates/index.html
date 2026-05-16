@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Industrial Arm Control Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-a: #eef2ea;
+        --bg-b: #d7ddd2;
+        --card: #fcfffa;
+        --line: #c2cabd;
+        --ink: #18231d;
+        --ink-soft: #4a5950;
+        --accent: #194f3a;
+        --accent-alt: #af4f29;
+        --warn: #aa2f2f;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: "Space Grotesk", sans-serif;
+        color: var(--ink);
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 8% 6%, #ffffff90 0, transparent 30%),
+          radial-gradient(circle at 92% 90%, #ffffff70 0, transparent 28%),
+          linear-gradient(140deg, var(--bg-a), var(--bg-b));
+      }
+
+      .wrap {
+        width: min(1240px, 96vw);
+        margin: 20px auto;
+        display: grid;
+        gap: 14px;
+      }
+
+      .hero,
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+      }
+
+      .hero { padding: 16px 18px; }
+      .hero h1 { margin: 0 0 4px; font-size: clamp(1.2rem, 2.2vw, 1.9rem); }
+      .hero p { margin: 0; color: var(--ink-soft); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+        gap: 14px;
+      }
+
+      .card { padding: 14px; }
+      .card h2 { margin: 0 0 10px; font-size: 1.03rem; }
+
+      .status {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #edf2ec;
+        padding: 8px 10px;
+        margin-bottom: 10px;
+      }
+
+      .mono {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.84rem;
+      }
+
+      .small { font-size: 0.82rem; color: var(--ink-soft); }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        margin-bottom: 10px;
+        align-items: center;
+      }
+
+      .sliderbox { margin-bottom: 10px; }
+      .sliderbox label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px;
+        font-size: 0.9rem;
+      }
+
+      input[type="number"],
+      textarea,
+      input[type="range"],
+      button {
+        width: 100%;
+      }
+
+      input[type="number"],
+      textarea {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+        background: #fff;
+        font-family: inherit;
+      }
+
+      button {
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 9px 10px;
+        cursor: pointer;
+        font-family: inherit;
+        font-weight: 600;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+      }
+
+      .btn-main { background: var(--accent); color: #fff; }
+      .btn-alt { background: var(--accent-alt); color: #fff; }
+      .btn-lite { background: #fff; border-color: var(--line); color: var(--ink); }
+      .btn-warn { background: var(--warn); color: #fff; }
+
+      #arm3d {
+        width: 100%;
+        height: 360px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: linear-gradient(180deg, #f9fbf6, #edf3eb);
+      }
+
+      .kv {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 10px;
+      }
+
+      .list {
+        max-height: 230px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px;
+        background: #fff;
+      }
+
+      .list-item {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.77rem;
+        padding: 4px 0;
+        border-bottom: 1px dashed #dce2d9;
+      }
+
+      .list-item:last-child { border-bottom: none; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hero">
+        <h1>Industrial 4-DOF Arm Console</h1>
+        <p>
+          Model: <span class="mono">industrial_4dof_parallel_linkage</span> |
+          Mode: <strong id="modeText">{{ mode }}</strong> |
+          Port: <span class="mono" id="portText">{{ port }}</span> |
+          Socket: <span class="mono" id="socketText">connecting...</span>
+        </p>
+      </section>
+
+      <section class="grid">
+        <article class="card">
+          <h2>Live Industrial View</h2>
+          <div id="arm3d"></div>
+          <p class="small">J1 base yaw + J2/J3 planar linkage with passive tool leveling behavior.</p>
+        </article>
+
+        <article class="card">
+          <h2>System State</h2>
+          <div class="status mono" id="stateText">Waiting for socket state...</div>
+          <div class="small mono" id="fkText">TCP: --</div>
+          <div class="kv mono" id="motorText"></div>
+        </article>
+
+        <article class="card">
+          <h2>Joint Control (J1-J4)</h2>
+          <p class="small">BASE is J1 yaw axis (rotation around vertical Z).</p>
+          <div id="jointSliders"></div>
+          <div class="row">
+            <label for="poseDuration">Pose Duration (s)</label>
+            <input id="poseDuration" type="number" step="0.05" min="0.15" max="8" value="0.8" />
+          </div>
+          <div class="actions">
+            <button class="btn-main" id="sendPoseBtn">Move Joints</button>
+            <button class="btn-lite" id="homeBtn">Home</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Cartesian Control (Industrial IK)</h2>
+          <div class="row"><label for="xcm">X (cm)</label><input id="xcm" type="number" step="0.1" value="14" /></div>
+          <div class="sliderbox"><input id="xcmSlider" type="range" min="-22" max="22" step="0.1" value="14" /></div>
+
+          <div class="row"><label for="ycm">Y (cm)</label><input id="ycm" type="number" step="0.1" value="0" /></div>
+          <div class="sliderbox"><input id="ycmSlider" type="range" min="-22" max="22" step="0.1" value="0" /></div>
+
+          <div class="row"><label for="zcm">Z (cm)</label><input id="zcm" type="number" step="0.1" value="12" /></div>
+          <div class="sliderbox"><input id="zcmSlider" type="range" min="0" max="26" step="0.1" value="12" /></div>
+
+          <div class="row"><label for="gripcm">Gripper (J4)</label><input id="gripcm" type="number" step="0.1" value="90" /></div>
+          <div class="sliderbox"><input id="gripcmSlider" type="range" min="60" max="100" step="0.1" value="90" /></div>
+
+          <div class="row"><label for="ikDuration">Move Duration (s)</label><input id="ikDuration" type="number" step="0.05" min="0.15" max="8" value="0.9" /></div>
+          <div class="sliderbox"><input id="ikDurationSlider" type="range" min="0.15" max="8" step="0.05" value="0.9" /></div>
+
+          <button class="btn-alt" id="ikBtn">Move to XYZ</button>
+        </article>
+
+        <article class="card">
+          <h2>Motor Pair Telemetry</h2>
+          <p class="small">Left/Right motors (pins 9/10) jointly define J2/J3 planar motion.</p>
+          <div class="kv mono" id="pairText"></div>
+          <div class="actions" style="margin-top: 10px">
+            <button class="btn-lite" id="syncBtn">Sync State</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Record / Repeat</h2>
+          <div class="actions" style="margin-bottom: 10px">
+            <button class="btn-main" id="startRecBtn">Start Record</button>
+            <button class="btn-lite" id="stopRecBtn">Stop Record</button>
+            <button class="btn-warn" id="clearRecBtn">Clear</button>
+          </div>
+          <div class="row"><label for="loops">Loops</label><input id="loops" type="number" min="1" max="50" value="2" /></div>
+          <div class="row"><label for="speed">Speed Multiplier</label><input id="speed" type="number" min="0.1" max="5" step="0.1" value="1" /></div>
+          <div class="actions">
+            <button class="btn-alt" id="runSeqBtn">Run Sequence</button>
+            <button class="btn-warn" id="stopSeqBtn">Stop Sequence</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Copy / Import Actions</h2>
+          <div class="actions" style="margin-bottom: 10px">
+            <button class="btn-main" id="copyBtn">Copy Sequence JSON</button>
+          </div>
+          <textarea id="importBox" placeholder="Paste exported JSON here"></textarea>
+          <button class="btn-alt" id="importBtn" style="margin-top: 8px">Import Sequence</button>
+        </article>
+
+        <article class="card">
+          <h2>Recorded Actions</h2>
+          <div id="actionList" class="list"></div>
+        </article>
+      </section>
+    </main>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script>
+      const JOINTS = ["base", "shoulder", "elbow", "gripper"];
+      const JOINT_LIMITS = {{ joint_limits|tojson }};
+      const MOTOR_LIMITS = {{ motor_limits|tojson }};
+
+      const stateText = document.getElementById("stateText");
+      const fkText = document.getElementById("fkText");
+      const motorText = document.getElementById("motorText");
+      const pairText = document.getElementById("pairText");
+      const actionList = document.getElementById("actionList");
+      const jointSliders = document.getElementById("jointSliders");
+      const socketText = document.getElementById("socketText");
+      const importBox = document.getElementById("importBox");
+
+      const sliders = {};
+      const sliderLabels = {};
+      let socket = null;
+      let socketReady = false;
+      let stateCache = null;
+      let geometry = { upper_arm_cm: 13.5, forearm_cm: 12, shoulder_height_cm: 6, tool_offset_cm: 2.5 };
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const fmt = (n) => Number.parseFloat(n).toFixed(2);
+
+      const bindNumberSlider = (numberId, sliderId) => {
+        const n = document.getElementById(numberId);
+        const s = document.getElementById(sliderId);
+        s.addEventListener("input", () => {
+          n.value = s.value;
+        });
+        n.addEventListener("input", () => {
+          if (n.value.trim() === "") return;
+          const v = clamp(Number(n.value), Number(s.min), Number(s.max));
+          n.value = String(v);
+          s.value = String(v);
+        });
+      };
+
+      const renderActions = (actions) => {
+        actionList.innerHTML = "";
+        if (!actions?.length) {
+          actionList.innerHTML = '<div class="small">No recorded actions.</div>';
+          return;
+        }
+        actions.forEach((a, i) => {
+          const div = document.createElement("div");
+          div.className = "list-item";
+          div.textContent = `${i + 1}. t=${fmt(a.t)}s ${JSON.stringify(a.command)}`;
+          actionList.appendChild(div);
+        });
+      };
+
+      const buildJointSliders = () => {
+        JOINTS.forEach((joint) => {
+          const lo = Number(JOINT_LIMITS[joint].min);
+          const hi = Number(JOINT_LIMITS[joint].max);
+
+          const box = document.createElement("div");
+          box.className = "sliderbox";
+
+          const label = document.createElement("label");
+          label.innerHTML = `<span>${joint.toUpperCase()}</span>`;
+          const v = document.createElement("span");
+          v.className = "mono";
+          v.textContent = `${fmt(lo)}°`;
+          label.appendChild(v);
+
+          const input = document.createElement("input");
+          input.type = "range";
+          input.min = String(lo);
+          input.max = String(hi);
+          input.step = "0.5";
+          input.value = String((lo + hi) / 2);
+
+          input.addEventListener("input", () => {
+            const val = Number(input.value);
+            v.textContent = `${fmt(val)}°`;
+            if (socketReady) {
+              socket.emit("joint_command", { joint, angle: val });
+            }
+          });
+
+          sliders[joint] = input;
+          sliderLabels[joint] = v;
+          box.append(label, input);
+          jointSliders.appendChild(box);
+        });
+      };
+
+      const arm3d = document.getElementById("arm3d");
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      arm3d.appendChild(canvas);
+      let camYaw = 0.58;
+      const camPitch = -0.5;
+      let points = {
+        base: { x: 0, y: 6, z: 0 },
+        elbow: { x: 0, y: 10, z: 0 },
+        tcp: { x: 10, y: 12, z: 0 },
+      };
+
+      const resizeCanvas = () => {
+        canvas.width = arm3d.clientWidth * window.devicePixelRatio;
+        canvas.height = arm3d.clientHeight * window.devicePixelRatio;
+        canvas.style.width = `${arm3d.clientWidth}px`;
+        canvas.style.height = `${arm3d.clientHeight}px`;
+      };
+      resizeCanvas();
+
+      const project = (p) => {
+        const cy = Math.cos(camYaw);
+        const sy = Math.sin(camYaw);
+        const cp = Math.cos(camPitch);
+        const sp = Math.sin(camPitch);
+
+        const x1 = p.x * cy - p.z * sy;
+        const z1 = p.x * sy + p.z * cy;
+        const y1 = p.y;
+
+        const y2 = y1 * cp - z1 * sp;
+
+        const scale = Math.min(16, Math.max(9, arm3d.clientWidth / 44));
+        const cx = canvas.width / (2 * window.devicePixelRatio);
+        const cy2 = canvas.height / (2 * window.devicePixelRatio) + 35;
+        return { x: cx + x1 * scale, y: cy2 - y2 * scale };
+      };
+
+      const drawIndustrialArm = () => {
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.devicePixelRatio;
+        ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = "#d0d9ce";
+        ctx.lineWidth = 1;
+        for (let i = -5; i <= 5; i++) {
+          const p1 = project({ x: -24, y: 0, z: i * 4 });
+          const p2 = project({ x: 24, y: 0, z: i * 4 });
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+
+        const p0 = project(points.base);
+        const p1 = project(points.elbow);
+        const p2 = project(points.tcp);
+
+        const basePlateA = project({ x: -4, y: 0, z: -4 });
+        const basePlateB = project({ x: 4, y: 0, z: -4 });
+        const basePlateC = project({ x: 4, y: 0, z: 4 });
+        const basePlateD = project({ x: -4, y: 0, z: 4 });
+        ctx.fillStyle = "#1b2b22";
+        ctx.beginPath();
+        ctx.moveTo(basePlateA.x, basePlateA.y);
+        ctx.lineTo(basePlateB.x, basePlateB.y);
+        ctx.lineTo(basePlateC.x, basePlateC.y);
+        ctx.lineTo(basePlateD.x, basePlateD.y);
+        ctx.closePath();
+        ctx.fill();
+
+        const colTop = project({ x: 0, y: points.base.y, z: 0 });
+        const colBottom = project({ x: 0, y: 0, z: 0 });
+        ctx.strokeStyle = "#304a3b";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(colBottom.x, colBottom.y);
+        ctx.lineTo(colTop.x, colTop.y);
+        ctx.stroke();
+
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        ctx.strokeStyle = "#af4f29";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        // Passive parallel-link cue for industrial linkage styling.
+        const offset = 1.1;
+        const p0b = project({ x: points.base.x, y: points.base.y + offset, z: points.base.z });
+        const p1b = project({ x: points.elbow.x, y: points.elbow.y + offset, z: points.elbow.z });
+        const p2b = project({ x: points.tcp.x, y: points.tcp.y + offset, z: points.tcp.z });
+        ctx.strokeStyle = "#395f4a";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(p0b.x, p0b.y);
+        ctx.lineTo(p1b.x, p1b.y);
+        ctx.lineTo(p2b.x, p2b.y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#16382a";
+        [p0, p1, p2].forEach((p, i) => {
+          const r = i === 2 ? 7 : 6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const grip = stateCache?.joints?.gripper ?? 90;
+        const jaw = clamp((grip - 60) / 2.5 + 4, 4, 20);
+        ctx.strokeStyle = "#18231d";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p2.x - jaw, p2.y - jaw / 2);
+        ctx.lineTo(p2.x - jaw - 9, p2.y - jaw);
+        ctx.moveTo(p2.x + jaw, p2.y - jaw / 2);
+        ctx.lineTo(p2.x + jaw + 9, p2.y - jaw);
+        ctx.stroke();
+      };
+
+      const animate = () => {
+        camYaw += 0.0018;
+        drawIndustrialArm();
+        requestAnimationFrame(animate);
+      };
+      animate();
+
+      window.addEventListener("resize", resizeCanvas);
+
+      const updateFromState = (state) => {
+        stateCache = state;
+        geometry = state.geometry || geometry;
+
+        stateText.textContent = `recording=${state.recording} | busy=${state.busy} | playing=${state.playing}`;
+        fkText.textContent = `TCP: x=${fmt(state.fk.x_cm)} cm, y=${fmt(state.fk.y_cm)} cm, z=${fmt(state.fk.z_cm)} cm | toolPitch=${fmt(state.fk.tool_pitch_deg)}°`;
+
+        JOINTS.forEach((j) => {
+          if (sliders[j]) {
+            const v = Number(state.joints[j]);
+            sliders[j].value = String(v);
+            sliderLabels[j].textContent = `${fmt(v)}°`;
+          }
+        });
+
+        const m = state.motors || {};
+        motorText.innerHTML = "";
+        ["base", "left", "right", "gripper"].forEach((key) => {
+          const k = document.createElement("div");
+          k.textContent = `${key}:`;
+          const v = document.createElement("div");
+          v.textContent = `${fmt(m[key] ?? 0)}°`;
+          motorText.append(k, v);
+        });
+
+        pairText.innerHTML = "";
+        const rows = [
+          ["J2 shoulder", `${fmt(state.joints?.shoulder ?? 0)}°`],
+          ["J3 elbow", `${fmt(state.joints?.elbow ?? 0)}°`],
+          ["Motor left (pin 9)", `${fmt(m.left ?? 0)}°`],
+          ["Motor right (pin 10)", `${fmt(m.right ?? 0)}°`],
+        ];
+        rows.forEach(([kText, vText]) => {
+          const k = document.createElement("div");
+          k.textContent = `${kText}:`;
+          const v = document.createElement("div");
+          v.textContent = vText;
+          pairText.append(k, v);
+        });
+
+        if (state.fk?.points) {
+          points = {
+            base: state.fk.points.base,
+            elbow: state.fk.points.elbow,
+            tcp: state.fk.points.tcp,
+          };
+        }
+
+        renderActions(state.actions);
+      };
+
+      const emitSocket = (event, payload = undefined) => {
+        if (!socketReady || !socket) {
+          stateText.textContent = "Socket not connected yet.";
+          return;
+        }
+        socket.emit(event, payload);
+      };
+
+      const wireSocket = () => {
+        if (typeof io !== "function") {
+          socketText.textContent = "socket library failed to load";
+          stateText.textContent = "Error: socket.io script failed to load (check internet/CDN access).";
+          return;
+        }
+
+        socket = io({ transports: ["polling"], upgrade: false });
+
+        socket.on("connect", () => {
+          socketReady = true;
+          socketText.textContent = "connected";
+          socket.emit("request_state");
+        });
+
+        socket.on("disconnect", () => {
+          socketReady = false;
+          socketText.textContent = "disconnected";
+        });
+
+        socket.on("connect_error", (err) => {
+          socketReady = false;
+          socketText.textContent = "connect error";
+          stateText.textContent = `Socket error: ${err?.message || "unknown"}`;
+        });
+
+        socket.on("server_info", (info) => {
+          document.getElementById("modeText").textContent = info.mode || "unknown";
+          document.getElementById("portText").textContent = info.port || "N/A";
+        });
+
+        socket.on("state_update", (state) => updateFromState(state));
+
+        socket.on("command_error", (payload) => {
+          stateText.textContent = `Error: ${payload.error || "Unknown"}`;
+        });
+
+        socket.on("sequence_data", async (data) => {
+          const text = JSON.stringify(data, null, 2);
+          await navigator.clipboard.writeText(text);
+          stateText.textContent = "Sequence JSON copied to clipboard.";
+        });
+      };
+
+      document.getElementById("sendPoseBtn").addEventListener("click", () => {
+        const angles = {};
+        JOINTS.forEach((j) => (angles[j] = Number(sliders[j].value)));
+        emitSocket("pose_command", {
+          angles,
+          duration_s: Number(document.getElementById("poseDuration").value),
+        });
+      });
+
+      document.getElementById("homeBtn").addEventListener("click", () => emitSocket("home_command"));
+
+      document.getElementById("ikBtn").addEventListener("click", () => {
+        emitSocket("cartesian_command", {
+          x_cm: Number(document.getElementById("xcm").value),
+          y_cm: Number(document.getElementById("ycm").value),
+          z_cm: Number(document.getElementById("zcm").value),
+          gripper: Number(document.getElementById("gripcm").value),
+          duration_s: Number(document.getElementById("ikDuration").value),
+        });
+      });
+
+      document.getElementById("startRecBtn").addEventListener("click", () => emitSocket("record_start"));
+      document.getElementById("stopRecBtn").addEventListener("click", () => emitSocket("record_stop"));
+      document.getElementById("clearRecBtn").addEventListener("click", () => emitSocket("record_clear"));
+
+      document.getElementById("runSeqBtn").addEventListener("click", () => {
+        emitSocket("sequence_run", {
+          loops: Number(document.getElementById("loops").value),
+          speed: Number(document.getElementById("speed").value),
+        });
+      });
+
+      document.getElementById("stopSeqBtn").addEventListener("click", () => emitSocket("sequence_stop"));
+      document.getElementById("copyBtn").addEventListener("click", () => emitSocket("sequence_export"));
+      document.getElementById("syncBtn").addEventListener("click", () => emitSocket("request_state"));
+
+      document.getElementById("importBtn").addEventListener("click", () => {
+        try {
+          const payload = JSON.parse(importBox.value);
+          emitSocket("sequence_import", payload);
+        } catch (err) {
+          stateText.textContent = `Error: ${err.message}`;
+        }
+      });
+
+      buildJointSliders();
+      bindNumberSlider("xcm", "xcmSlider");
+      bindNumberSlider("ycm", "ycmSlider");
+      bindNumberSlider("zcm", "zcmSlider");
+      bindNumberSlider("gripcm", "gripcmSlider");
+      bindNumberSlider("ikDuration", "ikDurationSlider");
+      wireSocket();
+    </script>
+  </body>
+</html>
